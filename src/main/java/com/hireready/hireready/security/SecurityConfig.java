@@ -38,6 +38,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Anyone can hit login and register — no token needed yet.
                 .requestMatchers("/api/auth/**", "/error").permitAll()
+                // Swagger UI + the underlying OpenAPI JSON it renders — public so the docs
+                // page itself loads without a token (the endpoints it documents still require one).
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 // Every other endpoint requires a valid JWT token.
                 .anyRequest().authenticated()
             )

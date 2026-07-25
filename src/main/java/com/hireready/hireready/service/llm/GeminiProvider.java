@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.genai.Client;
 import com.google.genai.types.GenerateContentResponse;
 import com.hireready.hireready.dto.response.OptimizeResponse;
+import com.hireready.hireready.exception.LlmProviderException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -63,7 +64,7 @@ public class GeminiProvider implements LlmProvider {
                     .build();
         }
         catch(Exception e){
-            throw new RuntimeException("Failed to call Gemini API: " + e.getMessage(), e);
+            throw new LlmProviderException("Failed to call Gemini API: " + e.getMessage(), e);
         }
     }
 

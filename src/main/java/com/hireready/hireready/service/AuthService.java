@@ -6,6 +6,7 @@ import com.hireready.hireready.dto.response.AuthResponse;
 import com.hireready.hireready.entity.Role;
 import com.hireready.hireready.entity.User;
 import com.hireready.hireready.entity.VisaStatus;
+import com.hireready.hireready.exception.DuplicateEmailException;
 import com.hireready.hireready.exception.InvalidCredentialsException;
 import com.hireready.hireready.exception.ResourceNotFoundException;
 import com.hireready.hireready.repository.UserRepository;
@@ -23,6 +24,9 @@ public class AuthService {
     private final JwtUtil jwtUtil; //to generate a token
 
     public AuthResponse register(RegisterRequest request) {
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new DuplicateEmailException("Email already registered");
+        }
         //mapping the DTO to the user object
         User newUser = User.builder()
                 .fullName(request.getFullName())

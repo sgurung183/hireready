@@ -21,22 +21,6 @@ public class ResumeService {
     private final ResumeRepository resumeRepository;
 
     public List<ResumeResponse> getAllResume(User currentUser){
-        // alternative implementation using forEach and manual add:
-        // List<Resume> resumeList = resumeRepository.findAllByUserId(currentUser.getId());
-        // List<ResumeResponse> resumeResponses = new ArrayList<>();
-        // resumeList.forEach(
-        //         (resume) -> resumeResponses.add(
-        //                 ResumeResponse.builder()
-        //                         .content(resume.getContent())
-        //                         .fileName(resume.getFileName())
-        //                         .isMain(resume.isMain())
-        //                         .createdAt(resume.getCreatedAt())
-        //                         .id(resume.getId())
-        //                         .build()
-        //         )
-        // );
-        // return resumeResponses;
-
         // fetch all resumes for this user, then convert each Resume entity
         // into a ResumeResponse DTO using stream — cleaner than a manual forEach loop
         return resumeRepository.findAllByUserId(currentUser.getId())
