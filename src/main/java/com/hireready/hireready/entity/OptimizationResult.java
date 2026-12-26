@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "optimization_results")
@@ -20,15 +21,25 @@ public class OptimizationResult {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Lob
     @Column(columnDefinition = "TEXT", nullable = false)
     private String jobDescriptionText;
 
-    @Lob
     @Column(columnDefinition = "TEXT", nullable = false)
     private String optimizedText;
 
     private double matchScore;
+
+    // facts in optimizedText that we could not find in the original resume; the user must confirm them
+    @Convert(converter = LinesConverter.class)
+    @Column(columnDefinition = "TEXT", nullable = false)
+    @Builder.Default
+    private List<String> unverifiedClaims = List.of();
+
+    // things the job asks for that the resume does not show
+    @Convert(converter = LinesConverter.class)
+    @Column(columnDefinition = "TEXT", nullable = false)
+    @Builder.Default
+    private List<String> missingRequirements = List.of();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "resume_id", nullable = false)

@@ -9,6 +9,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -72,7 +73,14 @@ public class JwtFilter extends OncePerRequestFilter {
             // STEP 7: Load the full User object from the database using the email.
             // This confirms the user actually exists in our system — not just that
             // someone crafted a token with a random email inside it.
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+            UserDetails userDetails;
+            try {
+                userDetails = userDetailsService.loadUserByUsername(email);
+            } catch (UsernameNotFoundException e) {
+                // the account was deleted after the token was issued, so carry on as logged out
+                filterChain.doFilter(request, response);
+                return;
+            }
 
             // STEP 8: Create a Spring Security authentication object.
             // This is the object that represents "a confirmed, authenticated user."

@@ -1,7 +1,9 @@
 package com.hireready.hireready.service.llm;
 
-import com.hireready.hireready.dto.response.OptimizeResponse;
+import java.util.List;
 
 public interface LlmProvider {
-    OptimizeResponse optimize(String resumeContent, String jobDescription);
+
+    // claimsToRemove: facts from an earlier attempt that are not in the resume. Empty on the first attempt.
+    LlmResult optimize(String resumeContent, String jobDescription, List<String> claimsToRemove);
 }

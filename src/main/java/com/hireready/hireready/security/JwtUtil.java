@@ -17,16 +17,27 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
+    // The default that used to be in application.properties. It is in this repository's public history.
+    private static final String OLD_PUBLIC_SECRET = "hireready-super-secret-jwt-key-dev-only-2024";
+
     // The secret signing key read from the JWT_SECRET environment variable.
     // This is what makes our tokens trustworthy — only our server knows this value.
     // If someone doesn't have this key, they cannot create or fake a valid token.
-    @Value("${jwt.secret}")
-    private String secret;
+    private final String secret;
 
     // How long the token lives in milliseconds, read from JWT_EXPIRATION env variable.
     // Defaults to 86400000ms (24 hours) if the env variable is not set.
-    @Value("${jwt.expiration}")
-    private long expiration;
+    private final long expiration;
+
+    // Stops the app from starting without a private secret. Anyone who knows the secret can log in as any user.
+    public JwtUtil(@Value("${jwt.secret}") String secret, @Value("${jwt.expiration}") long expiration) {
+        if (secret.getBytes(StandardCharsets.UTF_8).length < 32 || secret.equals(OLD_PUBLIC_SECRET)) {
+            throw new IllegalStateException("Set JWT_SECRET to a private random value of at least 32 characters, "
+                    + "in your environment or in a .env file. See .env.example.");
+        }
+        this.secret = secret;
+        this.expiration = expiration;
+    }
 
     // PURPOSE: Create a new token for a user who just logged in or registered.
     // INPUT: the user's email address (this is what we embed inside the token)
