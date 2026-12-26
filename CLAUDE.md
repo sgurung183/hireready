@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 HireReady is a **resume optimizer** Spring Boot backend. Users upload a resume (PDF) and paste a job description; the backend sends both to an LLM (user's choice — not locked to Claude) and returns an optimized resume.
 
-**Stack:** Java 21, Spring Boot 3.5, Spring Security + JWT (JJWT 0.11.5), Spring Data JPA, PostgreSQL, Lombok.
+**Stack:** Java 21, Spring Boot 4.2, Spring Security + JWT (JJWT 0.11.5), Spring Data JPA, PostgreSQL, Flyway, Lombok.
 
 ## Commands
 
@@ -21,7 +21,7 @@ mvnw.cmd spring-boot:run        # Windows
 # Build (skip tests)
 ./mvnw clean package -DskipTests
 
-# Run all tests
+# Run all tests (starts its own PostgreSQL and a fake Gemini; needs no Docker or keys)
 ./mvnw test
 
 # Run a single test class
@@ -53,7 +53,7 @@ Spring Security + JWT. Stateless auth — no sessions, no cookies. A JWT is issu
 
 **Files built so far (`security` package):**
 
-- **`JwtUtil`** — the JWT toolbox. Three jobs: generate a token (on login/register), extract the email from a token, validate a token. Uses JJWT 0.11.5. Secret key and expiration are read from environment variables `JWT_SECRET` and `JWT_EXPIRATION` (defaults to 24h). Never hardcoded.
+- **`JwtUtil`** — the JWT toolbox. Three jobs: generate a token (on login/register), extract the email from a token, validate a token. Uses JJWT 0.11.5. `JWT_SECRET` is required: the app refuses to start without a private value of at least 32 characters. `JWT_EXPIRATION` defaults to 24h.
 
 - **`CustomUserDetailsService`** — implements Spring Security's `UserDetailsService` interface. One method: `loadUserByUsername(email)` — hits the DB via `UserRepository` and returns the `User`. Called by `JwtFilter` to confirm the email in the token belongs to a real user.
 
@@ -68,7 +68,7 @@ Spring Security + JWT. Stateless auth — no sessions, no cookies. A JWT is issu
 
 ### Database
 
-PostgreSQL 15 runs via Docker Compose (`docker-compose.yml`). Hibernate `ddl-auto=update` auto-migrates schema from entity changes — suitable for development. Connection: `localhost:5432/hireready`, user `postgres`, password `password123`.
+PostgreSQL 15 runs via Docker Compose (`docker-compose.yml`). Flyway owns the schema: every entity change needs a new file in `src/main/resources/db/migration`. Hibernate only validates (`ddl-auto=validate`). Connection: `localhost:5432/hireready`, user `postgres`, password `password123`.
 
 ### Resume Storage Strategy
 
@@ -84,20 +84,20 @@ PostgreSQL 15 runs via Docker Compose (`docker-compose.yml`). Hibernate `ddl-aut
 - **Security:** `JwtUtil`, `JwtFilter`, `CustomUserDetailsService`, `SecurityConfig`
 - **Auth flow:** `AuthController`, `AuthService` — register and login endpoints, both return a JWT in `AuthResponse`
 - **Resume:** `ResumeController` (`POST /api/resumes/upload`, `GET /api/resumes/{id}`, `GET /api/resumes/findAll`, `DELETE /api/resumes/{id}`), `ResumeService` (PDF extraction via PDFBox, save to DB, fetch by id+owner, list all, delete, isMain uniqueness enforced)
-- **LLM layer:** `LlmProvider` interface, `GeminiProvider` implementation (Gemini 2.5 Flash — free tier model, returns `optimizedText` + `matchScore` as JSON, strips markdown fences before parsing)
-- **Optimize:** `OptimizeService` (fetch resume → call LLM → save `OptimizationResult` → return response with DB-generated id), `OptimizeController` (`POST /api/optimize/{resumeId}`, `GET /api/optimize/{resumeId}/history`)
-- **Error handling:** `GlobalExceptionHandler` (`@RestControllerAdvice`) — `ResourceNotFoundException` → 404, `InvalidCredentialsException` → 401, `MethodArgumentNotValidException` → 400
+- **LLM layer:** `LlmProvider` interface, `GeminiProvider` implementation (`gemini-3.5-flash-lite` by default, structured JSON output, 60-second timeout)
+- **Optimize:** `OptimizeService` (fetch resume → call LLM → `ClaimChecker` looks for facts the original does not contain, with one retry → save → return). Never hold a transaction open across the LLM call, `OptimizeController` (`POST /api/optimize/{resumeId}`, `GET /api/optimize/{resumeId}/history`)
+- **Error handling:** `GlobalExceptionHandler` (`@RestControllerAdvice`) — `ResourceNotFoundException` → 404, `InvalidCredentialsException` → 401, `InvalidRequestException` and `MethodArgumentNotValidException` → 400, file too large → 413, `LlmProviderException` → 502
 - **DTOs:** `RegisterRequest`, `LoginRequest`, `AuthResponse`, `OptimizeRequest`, `OptimizeResponse`, `ResumeResponse`
 
 ### Runtime fixes applied during testing
 - Removed `@Lob` from `Resume.content` — PostgreSQL's `TEXT` type doesn't need LOB streaming and it caused `Unable to access lob stream` errors on reads outside a transaction
-- `GeminiProvider` uses `GOOGLE_API_KEY` env var (not `GEMINI_API_KEY`) — must be set before starting the app
+- `GeminiProvider` uses `GOOGLE_API_KEY` env var (not `GEMINI_API_KEY`)
 - `OptimizeService` now builds the response from the saved `OptimizationResult` entity so the DB-generated `id` is returned instead of null
 - Gemini model changed from `gemini-2.0-flash` to `gemini-2.5-flash` — 2.0 Flash is not included in the free tier
 
 ## Current Status
 
-Core feature set is complete and manually tested via Postman. The app is in a **demo/early stage** — only Gemini 2.5 Flash (free tier) is wired up as the LLM provider. Optimization quality reflects that constraint.
+Core feature set is complete and manually tested via Postman. The app is in a **demo/early stage** — only Gemini is wired up as the LLM provider.
 
 ## Next To-Dos
 
@@ -110,7 +110,5 @@ Core feature set is complete and manually tested via Postman. The app is in a **
 6. Add provider factory/selector in `OptimizeService` — read user's config, instantiate the right `LlmProvider` at runtime
 
 ### Environment setup note
-- `GOOGLE_API_KEY` must be set before running the app
-- Option 1: create a `.env` file in the project root (loaded automatically via `spring-dotenv`)
-- Option 2: set in the current PowerShell session with `$env:GOOGLE_API_KEY = "your_key"`
+- Copy `.env.example` to `.env` (loaded automatically). `JWT_SECRET` is required to start, and `GOOGLE_API_KEY` to optimize.
 

@@ -51,3 +51,12 @@
 ### Environment variable loading
 - Added `spring-dotenv` (`me.paulschwarz:spring-dotenv:4.0.0`) so a `.env` file in the project root is loaded automatically on startup
 - Without this, Spring Boot ignores `.env` files entirely and only reads system env vars
+
+## P0 fixes (December 2026)
+
+- **No default `JWT_SECRET`.** The old default is in this public repository, so anyone could forge a login. The app now refuses to start without a private one.
+- **Flyway owns the schema.** The history and main-resume fixes had to repair existing data, which `ddl-auto=update` can't do. Existing databases start from V1 automatically.
+- **The AI's output is checked by code.** `ClaimChecker` compares the rewritten resume with the original. It warns instead of refusing, because it can flag harmless rewording.
+- **No database connection is held during an AI call.** `open-in-view` is off, and `OptimizeService` saves in a separate, short transaction.
+- **Logged-out requests get 401 instead of 403**, so a client can tell "log in again" from "not allowed".
+- **Spring Boot 4.2**, because 3.5 no longer gets free updates.

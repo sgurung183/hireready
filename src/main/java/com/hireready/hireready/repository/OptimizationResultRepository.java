@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface OptimizationResultRepository extends JpaRepository<OptimizationResult, Long> {
 
-    List<OptimizationResult> findAllByResumeId(Long resumeId);
+    List<OptimizationResult> findAllByResumeIdOrderByCreatedAtDesc(Long resumeId);
 
     List<OptimizationResult> findAllByResumeUserId(Long userId);
 }
